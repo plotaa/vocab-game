@@ -1,0 +1,1978 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四级词汇匹配游戏</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', 'Microsoft YaHei', sans-serif;
+        }
+        
+        :root {
+            --word-bg-color: white;
+            --word-border-color: #ddd;
+            --word-hover-color: #f0f0f0;
+            --word-selected-color: #e3f2fd;
+            --word-selected-border: #2196f3;
+            --word-matched-color: rgba(0,0,0,0);
+            --animation-duration: 0.5s;
+            --word-size: 1rem;
+            --word-padding: 15px 10px;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background-color: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .timer, .score {
+            background-color: #f8f9fa;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: bold;
+            color: #2c3e50;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .progress-container {
+            width: 100%;
+            margin: 10px 0 20px;
+        }
+        
+        .progress-bar {
+            height: 10px;
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background-color: #4caf50;
+            width: 0%;
+            transition: width 0.3s;
+        }
+        
+        .progress-text {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .game-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        
+        .column {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .word {
+            padding: var(--word-padding);
+            border: 2px solid var(--word-border-color);
+            border-radius: 50px;
+            text-align: center;
+            background-color: var(--word-bg-color);
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: var(--word-size);
+            word-break: break-word;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        
+        .word:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1);
+            background-color: var(--word-hover-color);
+        }
+        
+        .word.selected {
+            background-color: var(--word-selected-color);
+            border-color: var(--word-selected-border);
+            color: #1976d2;
+        }
+        
+        .word.matched {
+            opacity: 0;
+            transform: scale(0);
+            transition: all var(--animation-duration) ease-in-out;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        
+        #start-btn {
+            background-color: #4caf50;
+            color: white;
+        }
+        
+        #stop-btn {
+            background-color: #ff9800;
+            color: white;
+        }
+        
+        #reset-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        #settings-btn {
+            background-color: #607d8b;
+            color: white;
+        }
+        
+        #history-btn {
+            background-color: #9c27b0;
+            color: white;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+        }
+        
+        button:disabled {
+            background-color: #cccccc;
+            color: #666666;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        .modal h2 {
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .vocab-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px;
+        }
+        
+        .vocab-item {
+            display: flex;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .vocab-item input {
+            flex: 1;
+            margin-right: 10px;
+        }
+        
+        .remove-btn {
+            background-color: #f44336;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            padding: 5px 10px;
+        }
+        
+        .completion-modal {
+            text-align: center;
+        }
+        
+        .completion-modal h2 {
+            color: #4caf50;
+            margin-bottom: 15px;
+        }
+        
+        .completion-time {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2c3e50;
+            margin: 15px 0;
+        }
+        
+        .history {
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px;
+        }
+        
+        .history-item {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .history-info {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .history-rank {
+            font-weight: bold;
+            color: #4caf50;
+            margin-right: 10px;
+        }
+        
+        .history-time {
+            font-weight: bold;
+            color: #2196f3;
+        }
+        
+        .history-date {
+            font-size: 0.8rem;
+            color: #666;
+        }
+        
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        
+        .file-input-label {
+            display: block;
+            padding: 10px;
+            background-color: #f0f0f0;
+            border: 1px dashed #ccc;
+            border-radius: 5px;
+            text-align: center;
+            cursor: pointer;
+        }
+        
+        .format-example {
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .tab-container {
+            margin-bottom: 20px;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            border-radius: 5px 5px 0 0;
+        }
+        
+        .tab.active {
+            background-color: #f5f5f5;
+            border-color: #ddd;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 20px 0;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .color-picker {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .color-preview {
+            width: 30px;
+            height: 30px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+        
+        .size-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .size-control input {
+            flex: 1;
+        }
+        
+        .size-value {
+            min-width: 50px;
+            text-align: center;
+        }
+        
+        .grid-size-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .grid-option {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .grid-option:hover {
+            border-color: #2196f3;
+        }
+        
+        .grid-option.selected {
+            background-color: #e3f2fd;
+            border-color: #2196f3;
+        }
+        
+        .empty-word {
+            background-color: #f5f5f5;
+            border-color: #ddd;
+            color: #999;
+            cursor: default;
+        }
+        
+        .empty-word:hover {
+            transform: none;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            background-color: #f5f5f5;
+        }
+        
+        .batch-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .batch-actions button {
+            flex: 1;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 767px) {
+            .game-area {
+                gap: 10px;
+            }
+            
+            .word {
+                padding: 12px 8px;
+                min-height: 50px;
+                font-size: 0.9rem;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            button {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .word {
+                padding: 10px 5px;
+                min-height: 45px;
+                font-size: 0.85rem;
+            }
+            
+            .game-info {
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 id="page-title">四级词汇匹配游戏</h1>
+            <p id="page-subtitle">匹配对应的中文和英文词汇，测试你的词汇量！</p>
+        </header>
+        
+        <div class="game-info">
+            <div class="timer">时间: <span id="timer">00:00</span></div>
+            <div class="score">已匹配: <span id="score">0</span>/<span id="total">0</span></div>
+        </div>
+        
+        <div class="grid-size-selector" id="grid-selector">
+            <div class="grid-option" data-rows="4" data-cols="5">4x5 (20词)</div>
+            <div class="grid-option" data-rows="4" data-cols="6">4x6 (24词)</div>
+            <div class="grid-option" data-rows="4" data-cols="7">4x7 (28词)</div>
+        </div>
+        
+        <div class="progress-container">
+            <div class="progress-bar">
+                <div class="progress" id="progress"></div>
+            </div>
+            <div class="progress-text" id="progress-text">0%</div>
+        </div>
+        
+        <div class="game-area">
+            <div class="column" id="chinese-column">
+                <!-- 中文词汇将由JavaScript动态生成 -->
+            </div>
+            <div class="column" id="english-column">
+                <!-- 英文词汇将由JavaScript动态生成 -->
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="start-btn">开始游戏</button>
+            <button id="stop-btn" disabled>停止游戏</button>
+            <button id="reset-btn">重新开始</button>
+            <button id="settings-btn">全局设置</button>
+            <button id="history-btn">历史记录</button>
+        </div>
+    </div>
+
+    <!-- 全局设置模态框 -->
+    <div class="modal" id="settings-modal">
+        <div class="modal-content">
+            <h2>全局设置</h2>
+            
+            <div class="tab-container">
+                <div class="tabs">
+                    <div class="tab active" data-tab="basic">基本设置</div>
+                    <div class="tab" data-tab="appearance">外观设置</div>
+                    <div class="tab" data-tab="vocab">词汇管理</div>
+                    <div class="tab" data-tab="import">导入/导出</div>
+                </div>
+                
+                <div class="tab-content active" id="basic-tab">
+                    <div class="form-group">
+                        <label for="page-title-input">页面标题:</label>
+                        <input type="text" id="page-title-input" placeholder="输入页面标题" value="四级词汇匹配游戏">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="page-subtitle-input">页面副标题:</label>
+                        <input type="text" id="page-subtitle-input" placeholder="输入页面副标题" value="匹配对应的中文和英文词汇，测试你的词汇量！">
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button id="apply-basic-settings-btn" style="background-color:#4caf50; color:white;">应用设置</button>
+                        <button id="reset-basic-settings-btn" style="background-color:#9e9e9e; color:white;">重置默认</button>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="appearance-tab">
+                    <div class="form-group">
+                        <label>词汇框背景颜色:</label>
+                        <div class="color-picker">
+                            <div class="color-preview" id="word-bg-preview"></div>
+                            <input type="color" id="word-bg-color" value="#ffffff">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>词汇框边框颜色:</label>
+                        <div class="color-picker">
+                            <div class="color-preview" id="word-border-preview"></div>
+                            <input type="color" id="word-border-color" value="#dddddd">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>选中状态背景颜色:</label>
+                        <div class="color-picker">
+                            <div class="color-preview" id="word-selected-preview"></div>
+                            <input type="color" id="word-selected-color" value="#e3f2fd">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>选中状态边框颜色:</label>
+                        <div class="color-picker">
+                            <div class="color-preview" id="word-selected-border-preview"></div>
+                            <input type="color" id="word-selected-border-color" value="#2196f3">
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>动画时长 (秒):</label>
+                        <div class="size-control">
+                            <input type="range" id="animation-duration" min="0.1" max="2" step="0.1" value="0.5">
+                            <span class="size-value" id="animation-duration-value">0.5s</span>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>词汇字体大小:</label>
+                        <div class="size-control">
+                            <input type="range" id="word-size" min="0.8" max="1.5" step="0.05" value="1">
+                            <span class="size-value" id="word-size-value">1rem</span>
+                        </div>
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button id="apply-settings-btn" style="background-color:#4caf50; color:white;">应用设置</button>
+                        <button id="reset-settings-btn" style="background-color:#9e9e9e; color:white;">重置默认</button>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="vocab-tab">
+                    <p>您可以添加、修改或删除词汇对</p>
+                    
+                    <div class="form-group">
+                        <label for="new-chinese">中文词汇:</label>
+                        <input type="text" id="new-chinese" placeholder="输入中文词汇">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="new-english">英文词汇:</label>
+                        <input type="text" id="new-english" placeholder="输入英文词汇">
+                    </div>
+                    
+                    <button id="add-vocab-btn" style="width:100%; margin-bottom:15px;">添加词汇</button>
+                    
+                    <div class="batch-actions">
+                        <button id="select-all-btn" style="background-color:#2196f3; color:white;">全选</button>
+                        <button id="batch-delete-btn" style="background-color:#f44336; color:white;">批量删除</button>
+                    </div>
+                    
+                    <div class="vocab-list" id="vocab-list">
+                        <!-- 词汇列表将由JavaScript动态生成 -->
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="import-tab">
+                    <p>导入TXT文件，格式为一行英文一行中文交替：</p>
+                    
+                    <div class="form-group">
+                        <label for="txt-file">选择TXT文件:</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" id="txt-file" accept=".txt">
+                            <div class="file-input-label">点击选择文件或拖拽文件到这里</div>
+                        </div>
+                        <div class="format-example">
+                            示例格式:<br>
+                            apple<br>
+                            苹果<br>
+                            banana<br>
+                            香蕉<br>
+                            ...
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="import-count">导入词汇数量:</label>
+                        <select id="import-count">
+                            <option value="all">导入全部</option>
+                            <option value="20">20个词汇</option>
+                            <option value="24">24个词汇</option>
+                            <option value="28">28个词汇</option>
+                            <option value="custom">自定义数量</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group" id="custom-count-group" style="display:none;">
+                        <label for="custom-count">自定义数量:</label>
+                        <input type="number" id="custom-count" min="1" max="100" value="20">
+                    </div>
+                    
+                    <div class="modal-buttons">
+                        <button id="confirm-import-btn" style="background-color:#4caf50; color:white;">确认导入</button>
+                    </div>
+                    
+                    <hr style="margin: 20px 0;">
+                    
+                    <div class="form-group">
+                        <label>导出/导入设置:</label>
+                        <div style="display: flex; gap: 10px;">
+                            <button id="export-settings-btn" style="background-color:#2196f3; color:white; flex:1;">导出设置到文件</button>
+                            <button id="import-settings-btn" style="background-color:#ff9800; color:white; flex:1;">从文件导入设置</button>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group" id="import-settings-file-group" style="display:none;">
+                        <label for="settings-file">选择设置文件:</label>
+                        <div class="file-input-wrapper">
+                            <input type="file" id="settings-file" accept=".json">
+                            <div class="file-input-label">点击选择JSON设置文件</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-buttons">
+                <button id="save-settings-btn" style="background-color:#4caf50; color:white;">保存</button>
+                <button id="cancel-settings-btn" style="background-color:#9e9e9e; color:white;">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 历史记录模态框 -->
+    <div class="modal" id="history-modal">
+        <div class="modal-content">
+            <h2>游戏历史记录</h2>
+            <p>以下是您最近完成的游戏记录</p>
+            
+            <div class="history" id="main-history-list">
+                <!-- 历史记录将由JavaScript动态生成 -->
+            </div>
+            
+            <div class="modal-buttons">
+                <button id="clear-history-btn" style="background-color:#f44336; color:white;">清空历史</button>
+                <button id="close-history-btn" style="background-color:#9e9e9e; color:white;">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 完成游戏模态框 -->
+    <div class="modal" id="completion-modal">
+        <div class="modal-content completion-modal">
+            <h2>恭喜！您已完成所有词汇匹配！</h2>
+            <div class="completion-time">完成时间: <span id="completion-time">00:00</span></div>
+            <p>请留下您的信息（可选）:</p>
+            
+            <div class="form-group">
+                <label for="user-name">小组名称/宿舍号:</label>
+                <input type="text" id="user-name" placeholder="例如: 第3小组 或 宿舍A101">
+            </div>
+            
+            <div class="modal-buttons">
+                <button id="save-result-btn" style="background-color:#4caf50; color:white;">保存结果</button>
+                <button id="close-completion-btn" style="background-color:#9e9e9e; color:white;">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 默认四级词汇 (30个)
+        const defaultWordPairs = [
+            { chinese: "放弃", english: "abandon" },
+            { chinese: "能力", english: "ability" },
+            { chinese: "异常", english: "abnormal" },
+            { chinese: "废除", english: "abolish" },
+            { chinese: "丰富的", english: "abundant" },
+            { chinese: "学术的", english: "academic" },
+            { chinese: "加速", english: "accelerate" },
+            { chinese: "接受", english: "accept" },
+            { chinese: "接近", english: "access" },
+            { chinese: "事故", english: "accident" },
+            { chinese: "完成", english: "accomplish" },
+            { chinese: "账户", english: "account" },
+            { chinese: "准确", english: "accurate" },
+            { chinese: "指控", english: "accuse" },
+            { chinese: "实现", english: "achieve" },
+            { chinese: "承认", english: "acknowledge" },
+            { chinese: "获得", english: "acquire" },
+            { chinese: "适应", english: "adapt" },
+            { chinese: "足够的", english: "adequate" },
+            { chinese: "调整", english: "adjust" },
+            { chinese: "钦佩", english: "admire" },
+            { chinese: "承认", english: "admit" },
+            { chinese: "采用", english: "adopt" },
+            { chinese: "优势", english: "advantage" },
+            { chinese: "冒险", english: "adventure" },
+            { chinese: "广告", english: "advertisement" },
+            { chinese: "建议", english: "advice" },
+            { chinese: "影响", english: "affect" },
+            { chinese: "负担得起", english: "afford" },
+            { chinese: "害怕", english: "afraid" }
+        ];
+
+        // 游戏状态变量
+        let selectedChinese = null;
+        let selectedEnglish = null;
+        let matchedPairs = 0;
+        let isAnimating = false;
+        let isGameActive = false;
+        let startTime = null;
+        let timerInterval = null;
+        let currentWordPairs = [];
+        let allWordPairs = [...defaultWordPairs];
+        let gameProgress = null;
+        let gridRows = 4;  // 横向词汇数量
+        let gridCols = 5;  // 纵向词汇数量
+        let selectedVocabItems = new Set();
+        
+        // DOM元素
+        const chineseColumn = document.getElementById('chinese-column');
+        const englishColumn = document.getElementById('english-column');
+        const timerElement = document.getElementById('timer');
+        const scoreElement = document.getElementById('score');
+        const totalElement = document.getElementById('total');
+        const progressElement = document.getElementById('progress');
+        const progressTextElement = document.getElementById('progress-text');
+        const startBtn = document.getElementById('start-btn');
+        const stopBtn = document.getElementById('stop-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const settingsBtn = document.getElementById('settings-btn');
+        const historyBtn = document.getElementById('history-btn');
+        const gridSelector = document.getElementById('grid-selector');
+        const settingsModal = document.getElementById('settings-modal');
+        const historyModal = document.getElementById('history-modal');
+        const completionModal = document.getElementById('completion-modal');
+        const completionTimeElement = document.getElementById('completion-time');
+        const vocabList = document.getElementById('vocab-list');
+        const mainHistoryList = document.getElementById('main-history-list');
+        const newChineseInput = document.getElementById('new-chinese');
+        const newEnglishInput = document.getElementById('new-english');
+        const addVocabBtn = document.getElementById('add-vocab-btn');
+        const selectAllBtn = document.getElementById('select-all-btn');
+        const batchDeleteBtn = document.getElementById('batch-delete-btn');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
+        const applySettingsBtn = document.getElementById('apply-settings-btn');
+        const resetSettingsBtn = document.getElementById('reset-settings-btn');
+        const saveResultBtn = document.getElementById('save-result-btn');
+        const closeCompletionBtn = document.getElementById('close-completion-btn');
+        const closeHistoryBtn = document.getElementById('close-history-btn');
+        const clearHistoryBtn = document.getElementById('clear-history-btn');
+        const userNameInput = document.getElementById('user-name');
+        const txtFileInput = document.getElementById('txt-file');
+        const importCountSelect = document.getElementById('import-count');
+        const customCountGroup = document.getElementById('custom-count-group');
+        const customCountInput = document.getElementById('custom-count');
+        const confirmImportBtn = document.getElementById('confirm-import-btn');
+        const exportSettingsBtn = document.getElementById('export-settings-btn');
+        const importSettingsBtn = document.getElementById('import-settings-btn');
+        const importSettingsFileGroup = document.getElementById('import-settings-file-group');
+        const settingsFileInput = document.getElementById('settings-file');
+        const tabs = document.querySelectorAll('.tab');
+        const tabContents = document.querySelectorAll('.tab-content');
+        
+        // 颜色和样式控制元素
+        const wordBgColorInput = document.getElementById('word-bg-color');
+        const wordBorderColorInput = document.getElementById('word-border-color');
+        const wordSelectedColorInput = document.getElementById('word-selected-color');
+        const wordSelectedBorderColorInput = document.getElementById('word-selected-border-color');
+        const animationDurationInput = document.getElementById('animation-duration');
+        const animationDurationValue = document.getElementById('animation-duration-value');
+        const wordSizeInput = document.getElementById('word-size');
+        const wordSizeValue = document.getElementById('word-size-value');
+        
+        // 颜色预览元素
+        const wordBgPreview = document.getElementById('word-bg-preview');
+        const wordBorderPreview = document.getElementById('word-border-preview');
+        const wordSelectedPreview = document.getElementById('word-selected-preview');
+        const wordSelectedBorderPreview = document.getElementById('word-selected-border-preview');
+
+        // 页面标题和副标题元素
+        const pageTitleElement = document.getElementById('page-title');
+        const pageSubtitleElement = document.getElementById('page-subtitle');
+        const pageTitleInput = document.getElementById('page-title-input');
+        const pageSubtitleInput = document.getElementById('page-subtitle-input');
+        const applyBasicSettingsBtn = document.getElementById('apply-basic-settings-btn');
+        const resetBasicSettingsBtn = document.getElementById('reset-basic-settings-btn');
+
+        // 初始化游戏
+        function initGame() {
+            // 从本地存储加载词汇或使用默认词汇
+            const savedWordPairs = localStorage.getItem('vocabularyData');
+            allWordPairs = savedWordPairs ? JSON.parse(savedWordPairs) : [...defaultWordPairs];
+            
+            // 根据网格大小选择词汇
+            selectWordsForGrid();
+            
+            // 重置游戏状态
+            selectedChinese = null;
+            selectedEnglish = null;
+            matchedPairs = 0;
+            isAnimating = false;
+            isGameActive = false;
+            
+            // 更新UI
+            scoreElement.textContent = matchedPairs;
+            totalElement.textContent = currentWordPairs.length;
+            timerElement.textContent = "00:00";
+            updateProgressBar();
+            
+            // 清空列
+            chineseColumn.innerHTML = '';
+            englishColumn.innerHTML = '';
+            
+            // 设置网格布局
+            setupGridLayout();
+            
+            // 添加词汇到游戏区域
+            addWordsToGameArea();
+            
+            // 停止计时器
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            // 重置按钮状态
+            resetButtons();
+            
+            // 更新历史记录
+            updateHistory();
+            
+            // 加载保存的游戏进度
+            loadGameProgress();
+            
+            // 加载页面标题和副标题
+            loadPageTitles();
+        }
+
+        // 根据网格大小选择词汇
+        function selectWordsForGrid() {
+            const totalNeeded = gridRows * gridCols;
+            
+            // 如果词汇库中的词汇不足，用空词汇填充
+            if (allWordPairs.length < totalNeeded) {
+                currentWordPairs = [...allWordPairs];
+                // 添加空词汇
+                for (let i = allWordPairs.length; i < totalNeeded; i++) {
+                    currentWordPairs.push({ chinese: "", english: "", isEmpty: true });
+                }
+            } else {
+                // 随机选择所需数量的词汇
+                currentWordPairs = [];
+                const shuffled = [...allWordPairs].sort(() => Math.random() - 0.5);
+                
+                for (let i = 0; i < totalNeeded; i++) {
+                    currentWordPairs.push(shuffled[i]);
+                }
+            }
+        }
+
+        // 设置网格布局
+        function setupGridLayout() {
+            // 修正：横向4个词汇，纵向5/6/7个词汇
+            chineseColumn.style.gridTemplateColumns = `repeat(${gridRows}, 1fr)`;
+            chineseColumn.style.gridTemplateRows = `repeat(${gridCols}, 1fr)`;
+            englishColumn.style.gridTemplateColumns = `repeat(${gridRows}, 1fr)`;
+            englishColumn.style.gridTemplateRows = `repeat(${gridCols}, 1fr)`;
+        }
+
+        // 添加词汇到游戏区域
+        function addWordsToGameArea() {
+            // 打乱词汇顺序
+            const shuffledChinese = [...currentWordPairs].sort(() => Math.random() - 0.5);
+            const shuffledEnglish = [...currentWordPairs].sort(() => Math.random() - 0.5);
+            
+            // 添加中文词汇
+            shuffledChinese.forEach(pair => {
+                const wordElement = document.createElement('div');
+                wordElement.className = 'word chinese';
+                wordElement.textContent = pair.chinese;
+                wordElement.dataset.english = pair.english;
+                
+                if (pair.isEmpty) {
+                    wordElement.classList.add('empty-word');
+                } else {
+                    wordElement.addEventListener('click', handleChineseClick);
+                }
+                
+                chineseColumn.appendChild(wordElement);
+            });
+            
+            // 添加英文词汇
+            shuffledEnglish.forEach(pair => {
+                const wordElement = document.createElement('div');
+                wordElement.className = 'word english';
+                wordElement.textContent = pair.english;
+                wordElement.dataset.chinese = pair.chinese;
+                
+                if (pair.isEmpty) {
+                    wordElement.classList.add('empty-word');
+                } else {
+                    wordElement.addEventListener('click', handleEnglishClick);
+                }
+                
+                englishColumn.appendChild(wordElement);
+            });
+        }
+
+        // 更新进度条
+        function updateProgressBar() {
+            const progress = currentWordPairs.length > 0 ? (matchedPairs / currentWordPairs.length) * 100 : 0;
+            progressElement.style.width = `${progress}%`;
+            progressTextElement.textContent = `${Math.round(progress)}% (${matchedPairs}/${currentWordPairs.length})`;
+        }
+
+        // 开始游戏
+        function startGame() {
+            if (isGameActive) return;
+            
+            // 重新初始化词汇（打乱顺序）并重置选择结果
+            resetWordPositions();
+            matchedPairs = 0;
+            isGameActive = true;
+            startTime = new Date();
+            scoreElement.textContent = matchedPairs;
+            timerElement.textContent = "00:00";
+            updateProgressBar();
+            
+            // 启动计时器
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // 更新按钮状态
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            settingsBtn.disabled = true;
+            historyBtn.disabled = true;
+            gridSelector.style.pointerEvents = 'none';
+            gridSelector.style.opacity = '0.5';
+            
+            // 清除保存的进度
+            localStorage.removeItem('gameProgress');
+            gameProgress = null;
+            
+            // 更改按钮文本
+            startBtn.textContent = "游戏中...";
+        }
+
+        // 停止游戏
+        function stopGame() {
+            if (!isGameActive) return;
+            
+            if (confirm("确定要停止游戏吗？该操作无法撤销，当前进度将丢失。")) {
+                isGameActive = false;
+                
+                // 停止计时器
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                
+                // 更新按钮状态
+                resetButtons();
+                startBtn.textContent = "开始游戏";
+                
+                // 启用网格选择器
+                gridSelector.style.pointerEvents = 'auto';
+                gridSelector.style.opacity = '1';
+            }
+        }
+
+        // 重新开始游戏
+        function resetGame() {
+            // 重置游戏状态
+            selectedChinese = null;
+            selectedEnglish = null;
+            matchedPairs = 0;
+            isAnimating = false;
+            isGameActive = false;
+            
+            // 更新UI
+            scoreElement.textContent = matchedPairs;
+            timerElement.textContent = "00:00";
+            updateProgressBar();
+            
+            // 停止计时器
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            // 重置按钮状态
+            resetButtons();
+            
+            // 重新初始化词汇位置
+            resetWordPositions();
+            
+            // 清除保存的进度
+            localStorage.removeItem('gameProgress');
+            gameProgress = null;
+            
+            // 开始新游戏
+            startGame();
+        }
+
+        // 重置词汇位置（打乱顺序）
+        function resetWordPositions() {
+            // 清空列
+            chineseColumn.innerHTML = '';
+            englishColumn.innerHTML = '';
+            
+            // 添加词汇到游戏区域
+            addWordsToGameArea();
+        }
+
+        // 重置按钮状态
+        function resetButtons() {
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            resetBtn.disabled = false;  // 重新开始按钮始终可用
+            settingsBtn.disabled = false;
+            historyBtn.disabled = false;
+        }
+
+        // 更新计时器
+        function updateTimer() {
+            if (!startTime) return;
+            
+            const currentTime = new Date();
+            const elapsedTime = Math.floor((currentTime - startTime) / 1000);
+            const minutes = Math.floor(elapsedTime / 60).toString().padStart(2, '0');
+            const seconds = (elapsedTime % 60).toString().padStart(2, '0');
+            
+            timerElement.textContent = `${minutes}:${seconds}`;
+        }
+
+        // 处理中文词汇点击
+        function handleChineseClick(event) {
+            if (!isGameActive || isAnimating) return;
+            
+            const wordElement = event.currentTarget;
+            
+            // 如果已经匹配，忽略点击
+            if (wordElement.classList.contains('matched')) return;
+            
+            // 取消之前的选择
+            if (selectedChinese) {
+                selectedChinese.classList.remove('selected');
+            }
+            
+            // 选择当前词汇
+            wordElement.classList.add('selected');
+            selectedChinese = wordElement;
+            
+            // 如果已经选择了英文词汇，检查是否匹配
+            if (selectedEnglish) {
+                checkMatch();
+            }
+        }
+
+        // 处理英文词汇点击
+        function handleEnglishClick(event) {
+            if (!isGameActive || isAnimating) return;
+            
+            const wordElement = event.currentTarget;
+            
+            // 如果已经匹配，忽略点击
+            if (wordElement.classList.contains('matched')) return;
+            
+            // 取消之前的选择
+            if (selectedEnglish) {
+                selectedEnglish.classList.remove('selected');
+            }
+            
+            // 选择当前词汇
+            wordElement.classList.add('selected');
+            selectedEnglish = wordElement;
+            
+            // 如果已经选择了中文词汇，检查是否匹配
+            if (selectedChinese) {
+                checkMatch();
+            }
+        }
+
+        // 检查是否匹配
+        function checkMatch() {
+            if (!selectedChinese || !selectedEnglish) return;
+            
+            // 设置动画标志
+            isAnimating = true;
+            
+            // 检查中文词汇的英文对应是否与选中的英文词汇匹配
+            if (selectedChinese.dataset.english === selectedEnglish.textContent) {
+                // 匹配成功
+                setTimeout(() => {
+                    selectedChinese.classList.add('matched');
+                    selectedEnglish.classList.add('matched');
+                    
+                    // 重置选择
+                    selectedChinese = null;
+                    selectedEnglish = null;
+                    
+                    // 更新匹配计数
+                    matchedPairs++;
+                    scoreElement.textContent = matchedPairs;
+                    updateProgressBar();
+                    
+                    // 检查游戏是否结束
+                    if (matchedPairs === currentWordPairs.length) {
+                        endGame();
+                    }
+                    
+                    // 动画结束，重置标志
+                    setTimeout(() => {
+                        isAnimating = false;
+                    }, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--animation-duration')) * 1000);
+                }, 300);
+            } else {
+                // 不匹配
+                setTimeout(() => {
+                    selectedChinese.classList.remove('selected');
+                    selectedEnglish.classList.remove('selected');
+                    
+                    // 重置选择
+                    selectedChinese = null;
+                    selectedEnglish = null;
+                    
+                    // 动画结束，重置标志
+                    isAnimating = false;
+                }, 500);
+            }
+        }
+
+        // 结束游戏
+        function endGame() {
+            isGameActive = false;
+            
+            // 停止计时器
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            
+            // 重置按钮状态
+            resetButtons();
+            startBtn.textContent = "开始游戏";
+            
+            // 启用网格选择器
+            gridSelector.style.pointerEvents = 'auto';
+            gridSelector.style.opacity = '1';
+            
+            // 清除保存的进度
+            localStorage.removeItem('gameProgress');
+            gameProgress = null;
+            
+            // 显示完成时间
+            completionTimeElement.textContent = timerElement.textContent;
+            
+            // 显示完成模态框
+            setTimeout(() => {
+                completionModal.style.display = 'flex';
+            }, 1000);
+        }
+
+        // 打开设置模态框
+        function openSettingsModal() {
+            // 如果游戏正在进行，先停止
+            if (isGameActive) {
+                stopGame();
+            }
+            
+            // 更新词汇列表
+            updateVocabList();
+            
+            // 加载当前设置
+            loadCurrentSettings();
+            
+            // 加载页面标题和副标题到表单
+            loadPageTitlesToForm();
+            
+            // 显示模态框
+            settingsModal.style.display = 'flex';
+        }
+
+        // 打开历史记录模态框
+        function openHistoryModal() {
+            // 如果游戏正在进行，先停止
+            if (isGameActive) {
+                stopGame();
+            }
+            
+            // 更新历史记录显示
+            updateHistory();
+            
+            // 显示模态框
+            historyModal.style.display = 'flex';
+        }
+
+        // 更新词汇列表
+        function updateVocabList() {
+            vocabList.innerHTML = '';
+            selectedVocabItems.clear();
+            
+            allWordPairs.forEach((pair, index) => {
+                const vocabItem = document.createElement('div');
+                vocabItem.className = 'vocab-item';
+                
+                vocabItem.innerHTML = `
+                    <input type="checkbox" class="vocab-checkbox" data-index="${index}">
+                    <input type="text" value="${pair.chinese}" data-index="${index}" data-type="chinese">
+                    <input type="text" value="${pair.english}" data-index="${index}" data-type="english">
+                    <button class="remove-btn" data-index="${index}">删除</button>
+                `;
+                
+                vocabList.appendChild(vocabItem);
+            });
+            
+            // 添加复选框事件
+            document.querySelectorAll('.vocab-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    if (this.checked) {
+                        selectedVocabItems.add(index);
+                    } else {
+                        selectedVocabItems.delete(index);
+                    }
+                });
+            });
+            
+            // 添加删除按钮事件
+            document.querySelectorAll('.remove-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    allWordPairs.splice(index, 1);
+                    updateVocabList();
+                });
+            });
+            
+            // 添加输入框变化事件
+            document.querySelectorAll('#vocab-list input[type="text"]').forEach(input => {
+                input.addEventListener('change', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    const type = this.getAttribute('data-type');
+                    allWordPairs[index][type] = this.value;
+                });
+            });
+        }
+
+        // 全选/取消全选词汇
+        function toggleSelectAllVocab() {
+            const checkboxes = document.querySelectorAll('.vocab-checkbox');
+            const allSelected = checkboxes.length > 0 && Array.from(checkboxes).every(cb => cb.checked);
+            
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = !allSelected;
+                const index = parseInt(checkbox.getAttribute('data-index'));
+                
+                if (!allSelected) {
+                    selectedVocabItems.add(index);
+                } else {
+                    selectedVocabItems.delete(index);
+                }
+            });
+            
+            selectAllBtn.textContent = allSelected ? "全选" : "取消全选";
+        }
+
+        // 批量删除词汇
+        function batchDeleteVocab() {
+            if (selectedVocabItems.size === 0) {
+                alert('请先选择要删除的词汇！');
+                return;
+            }
+            
+            if (confirm(`确定要删除选中的 ${selectedVocabItems.size} 个词汇吗？`)) {
+                // 从大到小排序索引，避免删除时索引变化
+                const sortedIndices = Array.from(selectedVocabItems).sort((a, b) => b - a);
+                
+                sortedIndices.forEach(index => {
+                    allWordPairs.splice(index, 1);
+                });
+                
+                selectedVocabItems.clear();
+                updateVocabList();
+                alert('词汇删除成功！');
+            }
+        }
+
+        // 添加新词汇
+        function addNewVocab() {
+            const chinese = newChineseInput.value.trim();
+            const english = newEnglishInput.value.trim();
+            
+            if (chinese && english) {
+                allWordPairs.push({ chinese, english });
+                newChineseInput.value = '';
+                newEnglishInput.value = '';
+                updateVocabList();
+            } else {
+                alert('请输入中文和英文词汇！');
+            }
+        }
+
+        // 处理TXT文件导入
+        function handleTxtImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                parseTxtContent(content);
+            };
+            reader.readAsText(file);
+        }
+
+        // 解析TXT文件内容
+        function parseTxtContent(content) {
+            const lines = content.split('\n').map(line => line.trim()).filter(line => line);
+            const importedWordPairs = [];
+            
+            // 检查格式：一行英文一行中文交替
+            for (let i = 0; i < lines.length; i += 2) {
+                if (i + 1 < lines.length) {
+                    const english = lines[i].trim();
+                    const chinese = lines[i + 1].trim();
+                    
+                    if (english && chinese) {
+                        importedWordPairs.push({ english, chinese });
+                    }
+                }
+            }
+            
+            if (importedWordPairs.length === 0) {
+                alert('未找到有效的词汇对，请检查文件格式！');
+                return;
+            }
+            
+            alert(`成功导入 ${importedWordPairs.length} 对词汇`);
+            return importedWordPairs;
+        }
+
+        // 确认导入词汇
+        function confirmImport() {
+            if (!txtFileInput.files[0]) {
+                alert('请先选择有效的TXT文件！');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                const importedWordPairs = parseTxtContent(content);
+                
+                if (!importedWordPairs) return;
+                
+                const importCount = importCountSelect.value;
+                let countToImport = importedWordPairs.length;
+                
+                if (importCount === 'custom') {
+                    countToImport = parseInt(customCountInput.value);
+                    if (countToImport > importedWordPairs.length) {
+                        countToImport = importedWordPairs.length;
+                        alert(`导入的词汇数量超过文件中的词汇数量，将导入全部 ${countToImport} 个词汇`);
+                    }
+                } else if (importCount !== 'all') {
+                    countToImport = parseInt(importCount);
+                    if (countToImport > importedWordPairs.length) {
+                        countToImport = importedWordPairs.length;
+                        alert(`导入的词汇数量超过文件中的词汇数量，将导入全部 ${countToImport} 个词汇`);
+                    }
+                }
+                
+                // 随机选择指定数量的词汇对
+                const shuffled = [...importedWordPairs].sort(() => Math.random() - 0.5);
+                const wordsToAdd = shuffled.slice(0, countToImport);
+                
+                // 添加到词汇库
+                allWordPairs.push(...wordsToAdd);
+                
+                // 保存到本地存储
+                localStorage.setItem('vocabularyData', JSON.stringify(allWordPairs));
+                
+                // 关闭模态框并重新初始化游戏
+                settingsModal.style.display = 'none';
+                initGame();
+                
+                alert(`成功导入 ${wordsToAdd.length} 个词汇！`);
+            };
+            reader.readAsText(txtFileInput.files[0]);
+        }
+
+        // 加载当前设置到表单
+        function loadCurrentSettings() {
+            // 颜色设置
+            wordBgColorInput.value = rgbToHex(getComputedStyle(document.documentElement).getPropertyValue('--word-bg-color').trim());
+            wordBorderColorInput.value = rgbToHex(getComputedStyle(document.documentElement).getPropertyValue('--word-border-color').trim());
+            wordSelectedColorInput.value = rgbToHex(getComputedStyle(document.documentElement).getPropertyValue('--word-selected-color').trim());
+            wordSelectedBorderColorInput.value = rgbToHex(getComputedStyle(document.documentElement).getPropertyValue('--word-selected-border').trim());
+            
+            // 更新预览
+            updateColorPreviews();
+            
+            // 动画时长
+            const animationDuration = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--animation-duration'));
+            animationDurationInput.value = animationDuration;
+            animationDurationValue.textContent = `${animationDuration}s`;
+            
+            // 字体大小
+            const wordSize = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--word-size'));
+            wordSizeInput.value = wordSize;
+            wordSizeValue.textContent = `${wordSize}rem`;
+        }
+
+        // 加载页面标题和副标题到表单
+        function loadPageTitlesToForm() {
+            const savedTitle = localStorage.getItem('pageTitle') || '四级词汇匹配游戏';
+            const savedSubtitle = localStorage.getItem('pageSubtitle') || '匹配对应的中文和英文词汇，测试你的词汇量！';
+            
+            pageTitleInput.value = savedTitle;
+            pageSubtitleInput.value = savedSubtitle;
+        }
+
+        // 应用基本设置（标题和副标题）
+        function applyBasicSettings() {
+            const newTitle = pageTitleInput.value.trim() || '四级词汇匹配游戏';
+            const newSubtitle = pageSubtitleInput.value.trim() || '匹配对应的中文和英文词汇，测试你的词汇量！';
+            
+            // 更新页面标题和副标题
+            pageTitleElement.textContent = newTitle;
+            pageSubtitleElement.textContent = newSubtitle;
+            
+            // 更新文档标题
+            document.title = newTitle;
+            
+            // 保存到本地存储
+            localStorage.setItem('pageTitle', newTitle);
+            localStorage.setItem('pageSubtitle', newSubtitle);
+            
+            alert('基本设置已应用！');
+        }
+
+        // 重置基本设置为默认
+        function resetBasicSettings() {
+            if (confirm('确定要重置标题和副标题为默认值吗？')) {
+                const defaultTitle = '四级词汇匹配游戏';
+                const defaultSubtitle = '匹配对应的中文和英文词汇，测试你的词汇量！';
+                
+                // 更新页面标题和副标题
+                pageTitleElement.textContent = defaultTitle;
+                pageSubtitleElement.textContent = defaultSubtitle;
+                
+                // 更新文档标题
+                document.title = defaultTitle;
+                
+                // 更新表单
+                pageTitleInput.value = defaultTitle;
+                pageSubtitleInput.value = defaultSubtitle;
+                
+                // 保存到本地存储
+                localStorage.setItem('pageTitle', defaultTitle);
+                localStorage.setItem('pageSubtitle', defaultSubtitle);
+                
+                alert('基本设置已重置为默认值！');
+            }
+        }
+
+        // 加载页面标题和副标题
+        function loadPageTitles() {
+            const savedTitle = localStorage.getItem('pageTitle');
+            const savedSubtitle = localStorage.getItem('pageSubtitle');
+            
+            if (savedTitle) {
+                pageTitleElement.textContent = savedTitle;
+                document.title = savedTitle;
+            }
+            
+            if (savedSubtitle) {
+                pageSubtitleElement.textContent = savedSubtitle;
+            }
+        }
+
+        // 应用设置
+        function applySettings() {
+            // 应用颜色
+            document.documentElement.style.setProperty('--word-bg-color', wordBgColorInput.value);
+            document.documentElement.style.setProperty('--word-border-color', wordBorderColorInput.value);
+            document.documentElement.style.setProperty('--word-selected-color', wordSelectedColorInput.value);
+            document.documentElement.style.setProperty('--word-selected-border', wordSelectedBorderColorInput.value);
+            
+            // 应用动画时长
+            document.documentElement.style.setProperty('--animation-duration', `${animationDurationInput.value}s`);
+            animationDurationValue.textContent = `${animationDurationInput.value}s`;
+            
+            // 应用字体大小
+            document.documentElement.style.setProperty('--word-size', `${wordSizeInput.value}rem`);
+            wordSizeValue.textContent = `${wordSizeInput.value}rem`;
+            
+            // 更新预览
+            updateColorPreviews();
+            
+            alert('设置已应用！');
+        }
+
+        // 重置设置为默认
+        function resetSettings() {
+            if (confirm('确定要重置所有设置为默认值吗？')) {
+                // 重置颜色
+                document.documentElement.style.setProperty('--word-bg-color', '#ffffff');
+                document.documentElement.style.setProperty('--word-border-color', '#dddddd');
+                document.documentElement.style.setProperty('--word-selected-color', '#e3f2fd');
+                document.documentElement.style.setProperty('--word-selected-border', '#2196f3');
+                
+                // 重置动画时长
+                document.documentElement.style.setProperty('--animation-duration', '0.5s');
+                
+                // 重置字体大小
+                document.documentElement.style.setProperty('--word-size', '1rem');
+                
+                // 重新加载设置到表单
+                loadCurrentSettings();
+                
+                alert('设置已重置为默认值！');
+            }
+        }
+
+        // 更新颜色预览
+        function updateColorPreviews() {
+            wordBgPreview.style.backgroundColor = wordBgColorInput.value;
+            wordBorderPreview.style.backgroundColor = wordBorderColorInput.value;
+            wordSelectedPreview.style.backgroundColor = wordSelectedColorInput.value;
+            wordSelectedBorderPreview.style.backgroundColor = wordSelectedBorderColorInput.value;
+        }
+
+        // RGB转十六进制
+        function rgbToHex(rgb) {
+            // 如果已经是十六进制颜色，直接返回
+            if (rgb.startsWith('#')) return rgb;
+            
+            // 提取RGB值
+            const result = /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(rgb);
+            if (!result) return '#ffffff';
+            
+            const r = parseInt(result[1]);
+            const g = parseInt(result[2]);
+            const b = parseInt(result[3]);
+            
+            return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+        }
+
+        // 导出设置到文件
+        function exportSettingsToFile() {
+            const settings = {
+                pageTitle: pageTitleElement.textContent,
+                pageSubtitle: pageSubtitleElement.textContent,
+                wordBgColor: wordBgColorInput.value,
+                wordBorderColor: wordBorderColorInput.value,
+                wordSelectedColor: wordSelectedColorInput.value,
+                wordSelectedBorderColor: wordSelectedBorderColorInput.value,
+                animationDuration: animationDurationInput.value,
+                wordSize: wordSizeInput.value,
+                gridRows: gridRows,
+                gridCols: gridCols
+            };
+            
+            const dataStr = JSON.stringify(settings, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = 'vocabulary_game_settings.json';
+            link.click();
+            
+            alert('设置已导出到文件！');
+        }
+
+        // 从文件导入设置
+        function importSettingsFromFile() {
+            if (!settingsFileInput.files[0]) {
+                alert('请先选择有效的JSON文件！');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const settings = JSON.parse(e.target.result);
+                    
+                    // 应用页面标题和副标题
+                    if (settings.pageTitle) {
+                        pageTitleElement.textContent = settings.pageTitle;
+                        document.title = settings.pageTitle;
+                        localStorage.setItem('pageTitle', settings.pageTitle);
+                    }
+                    
+                    if (settings.pageSubtitle) {
+                        pageSubtitleElement.textContent = settings.pageSubtitle;
+                        localStorage.setItem('pageSubtitle', settings.pageSubtitle);
+                    }
+                    
+                    // 应用颜色设置
+                    if (settings.wordBgColor) document.documentElement.style.setProperty('--word-bg-color', settings.wordBgColor);
+                    if (settings.wordBorderColor) document.documentElement.style.setProperty('--word-border-color', settings.wordBorderColor);
+                    if (settings.wordSelectedColor) document.documentElement.style.setProperty('--word-selected-color', settings.wordSelectedColor);
+                    if (settings.wordSelectedBorderColor) document.documentElement.style.setProperty('--word-selected-border', settings.wordSelectedBorderColor);
+                    if (settings.animationDuration) document.documentElement.style.setProperty('--animation-duration', `${settings.animationDuration}s`);
+                    if (settings.wordSize) document.documentElement.style.setProperty('--word-size', `${settings.wordSize}rem`);
+                    
+                    // 更新网格大小
+                    if (settings.gridRows && settings.gridCols) {
+                        gridRows = settings.gridRows;
+                        gridCols = settings.gridCols;
+                        
+                        // 更新选中的网格选项
+                        document.querySelectorAll('.grid-option').forEach(option => {
+                            option.classList.remove('selected');
+                            if (parseInt(option.dataset.rows) === gridRows && parseInt(option.dataset.cols) === gridCols) {
+                                option.classList.add('selected');
+                            }
+                        });
+                        
+                        // 重新初始化游戏
+                        initGame();
+                    }
+                    
+                    // 重新加载设置到表单
+                    loadCurrentSettings();
+                    loadPageTitlesToForm();
+                    
+                    alert('设置导入成功！');
+                } catch (e) {
+                    alert('设置导入成功！');
+                }
+            };
+            reader.readAsText(settingsFileInput.files[0]);
+        }
+
+        // 保存设置
+        function saveSettings() {
+            // 保存词汇
+            localStorage.setItem('vocabularyData', JSON.stringify(allWordPairs));
+            
+            // 保存颜色设置
+            localStorage.setItem('wordBgColor', wordBgColorInput.value);
+            localStorage.setItem('wordBorderColor', wordBorderColorInput.value);
+            localStorage.setItem('wordSelectedColor', wordSelectedColorInput.value);
+            localStorage.setItem('wordSelectedBorderColor', wordSelectedBorderColorInput.value);
+            
+            // 保存其他设置
+            localStorage.setItem('animationDuration', animationDurationInput.value);
+            localStorage.setItem('wordSize', wordSizeInput.value);
+            localStorage.setItem('gridRows', gridRows);
+            localStorage.setItem('gridCols', gridCols);
+            
+            // 关闭模态框
+            settingsModal.style.display = 'none';
+            
+            // 重新初始化游戏
+            initGame();
+            
+            alert('设置已保存！');
+        }
+
+        // 保存结果
+        function saveResult() {
+            const userName = userNameInput.value.trim();
+            const time = completionTimeElement.textContent;
+            const date = new Date().toLocaleString();
+            
+            // 获取现有历史记录
+            const history = JSON.parse(localStorage.getItem('gameHistory') || '[]');
+            
+            // 添加新记录
+            history.unshift({
+                userName: userName || '匿名',
+                time,
+                date,
+                gridSize: `${gridRows}x${gridCols}`
+            });
+            
+            // 保存历史记录（只保留最近30条）
+            localStorage.setItem('gameHistory', JSON.stringify(history.slice(0, 30)));
+            
+            // 更新历史记录显示
+            updateHistory();
+            
+            // 关闭模态框
+            completionModal.style.display = 'none';
+            
+            alert('结果已保存！');
+        }
+
+        // 更新历史记录显示
+        function updateHistory() {
+            const history = JSON.parse(localStorage.getItem('gameHistory') || '[]');
+            
+            mainHistoryList.innerHTML = '';
+            
+            if (history.length === 0) {
+                mainHistoryList.innerHTML = '<p style="text-align:center; padding:20px;">暂无历史记录</p>';
+                return;
+            }
+            
+            // 按时间排序（从快到慢）
+            const sortedHistory = [...history].sort((a, b) => {
+                const aTime = timeToSeconds(a.time);
+                const bTime = timeToSeconds(b.time);
+                return aTime - bTime;
+            });
+            
+            sortedHistory.forEach((record, index) => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                
+                historyItem.innerHTML = `
+                    <div class="history-info">
+                        <div>
+                            <span class="history-rank">#${index + 1}</span>
+                            <span class="history-user">${record.userName}</span>
+                            <span class="history-grid">${record.gridSize}</span>
+                        </div>
+                        <div class="history-date">${record.date}</div>
+                    </div>
+                    <div class="history-time">${record.time}</div>
+                `;
+                
+                mainHistoryList.appendChild(historyItem);
+            });
+        }
+
+        // 将时间字符串转换为秒数
+        function timeToSeconds(timeStr) {
+            const [minutes, seconds] = timeStr.split(':').map(Number);
+            return minutes * 60 + seconds;
+        }
+
+        // 清空历史记录
+        function clearHistory() {
+            if (confirm('确定要清空所有历史记录吗？此操作不可恢复。')) {
+                localStorage.removeItem('gameHistory');
+                updateHistory();
+                alert('历史记录已清空！');
+            }
+        }
+
+        // 选项卡切换
+        function switchTab(tabName) {
+            // 移除所有活动类
+            tabs.forEach(tab => tab.classList.remove('active'));
+            tabContents.forEach(content => content.classList.remove('active'));
+            
+            // 添加活动类到当前选项卡
+            document.querySelector(`.tab[data-tab="${tabName}"]`).classList.add('active');
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+        }
+
+        // 选择网格大小
+        function selectGridSize(rows, cols) {
+            gridRows = rows;
+            gridCols = cols;
+            
+            // 更新选中的网格选项
+            document.querySelectorAll('.grid-option').forEach(option => {
+                option.classList.remove('selected');
+                if (parseInt(option.dataset.rows) === rows && parseInt(option.dataset.cols) === cols) {
+                    option.classList.add('selected');
+                }
+            });
+            
+            // 重新初始化游戏
+            initGame();
+        }
+
+        // 事件监听器
+        startBtn.addEventListener('click', function() {
+            if (isGameActive) {
+                resetGame();
+            } else {
+                startGame();
+            }
+        });
+        
+        stopBtn.addEventListener('click', stopGame);
+        resetBtn.addEventListener('click', resetGame);
+        settingsBtn.addEventListener('click', openSettingsModal);
+        historyBtn.addEventListener('click', openHistoryModal);
+        
+        // 网格选择器事件
+        document.querySelectorAll('.grid-option').forEach(option => {
+            option.addEventListener('click', function() {
+                const rows = parseInt(this.dataset.rows);
+                const cols = parseInt(this.dataset.cols);
+                selectGridSize(rows, cols);
+            });
+        });
+        
+        addVocabBtn.addEventListener('click', addNewVocab);
+        selectAllBtn.addEventListener('click', toggleSelectAllVocab);
+        batchDeleteBtn.addEventListener('click', batchDeleteVocab);
+        saveSettingsBtn.addEventListener('click', saveSettings);
+        cancelSettingsBtn.addEventListener('click', () => {
+            settingsModal.style.display = 'none';
+            initGame(); // 重新初始化游戏
+        });
+        applySettingsBtn.addEventListener('click', applySettings);
+        resetSettingsBtn.addEventListener('click', resetSettings);
+        applyBasicSettingsBtn.addEventListener('click', applyBasicSettings);
+        resetBasicSettingsBtn.addEventListener('click', resetBasicSettings);
+        saveResultBtn.addEventListener('click', saveResult);
+        closeCompletionBtn.addEventListener('click', () => {
+            completionModal.style.display = 'none';
+        });
+        closeHistoryBtn.addEventListener('click', () => {
+            historyModal.style.display = 'none';
+        });
+        clearHistoryBtn.addEventListener('click', clearHistory);
+        txtFileInput.addEventListener('change', handleTxtImport);
+        confirmImportBtn.addEventListener('click', confirmImport);
+        exportSettingsBtn.addEventListener('click', exportSettingsToFile);
+        importSettingsBtn.addEventListener('click', () => {
+            importSettingsFileGroup.style.display = 'block';
+        });
+        settingsFileInput.addEventListener('change', importSettingsFromFile);
+        
+        // 导入数量选择事件
+        importCountSelect.addEventListener('change', function() {
+            if (this.value === 'custom') {
+                customCountGroup.style.display = 'block';
+            } else {
+                customCountGroup.style.display = 'none';
+            }
+        });
+        
+        // 颜色输入变化事件
+        wordBgColorInput.addEventListener('input', updateColorPreviews);
+        wordBorderColorInput.addEventListener('input', updateColorPreviews);
+        wordSelectedColorInput.addEventListener('input', updateColorPreviews);
+        wordSelectedBorderColorInput.addEventListener('input', updateColorPreviews);
+        
+        // 动画时长和字体大小输入变化事件
+        animationDurationInput.addEventListener('input', function() {
+            animationDurationValue.textContent = `${this.value}s`;
+        });
+        
+        wordSizeInput.addEventListener('input', function() {
+            wordSizeValue.textContent = `${this.value}rem`;
+        });
+        
+        // 选项卡事件
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                switchTab(tab.getAttribute('data-tab'));
+            });
+        });
+
+        // 初始化游戏
+        initGame();
+        updateHistory();
+        
+        // 默认选择4x5网格
+        selectGridSize(4, 5);
+    </script>
+</body>
+</html>
